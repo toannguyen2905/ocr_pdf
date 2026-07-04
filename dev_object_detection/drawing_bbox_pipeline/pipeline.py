@@ -150,6 +150,7 @@ def remove_cell_lines(
     output_pdf: Path,
     table_results: dict[int, list[dict]],
     pad: float = 1.0,
+    max_line_thickness: float = 3.0,
 ) -> None:
     """Xóa đường kẻ (line/rect) tạo viền cell, khớp theo bbox từng cell —
     không phải bbox cả bảng — để chỉ xóa line, không đụng tới nội dung cell.
@@ -157,6 +158,14 @@ def remove_cell_lines(
     Về `pad`: xem giải thích trong remove_text_and_table_lines.py — pdfplumber
     trả về Rect suy biến (empty) cho đường ngang/dọc, phải pad TRƯỚC khi kiểm
     tra giao nhau.
+
+    Về `max_line_thickness`: `plumber_page.rects` không chỉ chứa các đường kẻ
+    mỏng mà đôi khi còn chứa chính khung viền ngoài của cả bảng/trang — một
+    rect to bằng cả vùng bảng. Rect đó "chứa" mọi cell hợp lệ nên vẫn khớp
+    điều kiện giao nhau, nhưng nếu dùng chính bbox khổng lồ của nó làm vùng
+    redact thì sẽ xóa sạch mọi hình vẽ nằm trong đó. Một đường viền cell thật
+    sự luôn mỏng ở ít nhất một chiều (ngang hoặc dọc); rect nào dày ở cả hai
+    chiều bị coi là khung/container, không phải đường kẻ, và bị bỏ qua.
     """
     if pdf_path.resolve() == output_pdf.resolve():
         raise ValueError("PDF nguồn và PDF output phải khác nhau.")
@@ -179,6 +188,9 @@ def remove_cell_lines(
             for edge in list(plumber_page.lines) + list(plumber_page.rects):
                 x0, x1 = sorted((edge["x0"], edge["x1"]))
                 y0, y1 = sorted((edge["top"], edge["bottom"]))
+
+                if min(x1 - x0, y1 - y0) > max_line_thickness:
+                    continue  # không phải đường kẻ mỏng — bỏ qua (xem docstring)
 
                 edge_rect = pymupdf.Rect(x0 - pad, y0 - pad, x1 + pad, y1 + pad)
 
@@ -379,7 +391,7 @@ def draw_object_bboxes(
 
 def main() -> None:
     cfg = Config()
-    input_pdf = Path("/home/nbc/dev_object_detect/pdf_2/MAGGIE.pdf")
+    input_pdf = Path("/home/nbc/dev_object_detect/pdf_test/MAGGIE.pdf")
 
     no_text_pdf = input_pdf.with_name(f"{input_pdf.stem}_no_text.pdf")
     no_cell_lines_pdf = input_pdf.with_name(f"{input_pdf.stem}_no_cell_lines.pdf")
